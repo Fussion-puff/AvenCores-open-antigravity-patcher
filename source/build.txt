@@ -1,5 +1,9 @@
 Windows:
-pyinstaller --onefile --uac-admin --icon=icon.ico --name="Open_AG_Patcher_Windows" --noupx --clean --version-file=version.txt main.py
+Run from the repository root:
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1
+
+Builds a windowed EXE and portable ZIP in dist/. Python is bundled.
+The application requests administrator rights only when the user chooses it.
 
 Linux:
 pyinstaller --onefile --icon=icon.ico --name="Open_AG_Patcher_Linux" --hidden-import=packaging --hidden-import=packaging.version --hidden-import=packaging.specifiers --hidden-import=packaging.requirements main.py

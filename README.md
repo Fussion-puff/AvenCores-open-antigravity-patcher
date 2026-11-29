@@ -2,23 +2,46 @@
 
 [![Python](https://img.shields.io/badge/Python-3-blue?logo=python&logoColor=white)](source/main.py)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.3.9-green)](source/patcher/constants.py)
+[![Version](https://img.shields.io/badge/version-1.4.0-green)](source/patcher/constants.py)
 
 Патчер локальных проверок Antigravity IDE с исправлениями для встроенного агента `agy`.
 Форк поддерживает [Tupopika228](https://github.com/Tupopika228).
 Основа — [репозиторий trustybird](https://github.com/trustybird/AvenCores-open-antigravity-patcher)
 и исходный проект [AvenCores](https://github.com/AvenCores/open-antigravity-patcher).
 
-В версии **1.3.9** патч IDE обрабатывает основной файл приложения, отдельный backend
-и загрузчик встроенного расширения. Также сохранены прежние режимы для Antigravity 2.0,
-отдельного CLI и расширения VS Code.
+Версия **1.4.0** добавляет графическое приложение Windows: запуск EXE и кнопка
+«Применить патч». Python и зависимости включены в сборку. Патч IDE обрабатывает
+основной файл приложения, отдельный backend и загрузчик встроенного расширения.
+Также сохранены прежние консольные режимы для Antigravity 2.0, отдельного CLI и VS Code.
 
 > Проверены применение, повторный запуск и откат на Windows x64: **Antigravity IDE 2.9.0,
 > расширение 1.13.0, backend 1.5.20**. Успешный вход в Google после полного патча пока
 > не подтверждён. Состояние `patched` означает, что локальные изменения применены;
 > доступность Google API зависит также от сервера и аккаунта.
 
-## Быстрый запуск на Windows
+## Запуск в пару кликов — Windows EXE
+
+**[Скачать EXE](https://github.com/Tupopika228/AvenCores-open-antigravity-patcher/releases/download/v1.4.0/Open_AG_Patcher_Windows.exe)**
+· **[Скачать ZIP с инструкцией](https://github.com/Tupopika228/AvenCores-open-antigravity-patcher/releases/download/v1.4.0/Open_AG_Patcher_Windows-1.4.0-x64.zip)**
+· [Страница релиза](https://github.com/Tupopika228/AvenCores-open-antigravity-patcher/releases/tag/v1.4.0)
+
+1. Скачайте EXE или ZIP из релиза. Для ZIP распакуйте все файлы в обычную папку.
+2. Закройте Antigravity IDE и `agy`.
+3. Откройте `Open_AG_Patcher_Windows.exe` или `patch-ide.cmd` из архива.
+4. Нажмите **«Применить патч»** и дождитесь завершения.
+5. Запустите IDE и повторите вход в Google.
+
+Python устанавливать не нужно. Установка IDE определяется автоматически; другую
+папку можно выбрать кнопкой **«Выбрать папку»**. Кнопки **«Проверить»** и
+**«Восстановить»** показывают состояние файлов и возвращают оригиналы из бэкапов.
+При отказе в доступе доступен перезапуск от администратора. Перед записью приложение
+проверяет, что выбранная IDE и её backend закрыты.
+
+Если backend ещё не скачан, запустите IDE один раз, закройте её и повторите патч.
+В релизе приложен `SHA256SUMS.txt` для проверки загруженных файлов.
+Релиз предварительный; проверенная конфигурация и границы проверки приведены ниже.
+
+## Запуск из исходников на Windows
 
 Нужны установленная Antigravity IDE, Python 3 с доступной командой `python` и пакет `packaging`.
 
@@ -44,8 +67,11 @@
    python source/main.py --patch-ide
    ```
 
-   Для запуска двойным щелчком после установки зависимости используйте
-   [`patch-ide.cmd`](patch-ide.cmd).
+   Для запуска графического интерфейса из исходников используйте
+   [`patch-ide.cmd`](patch-ide.cmd) либо `python source/gui_main.py`.
+   Скрипт ищет Python через локальное окружение `.venv`, `py` или `python`
+   и устанавливает недостающую зависимость `packaging`. В архиве релиза этот же
+   скрипт сразу запускает EXE.
 
 5. Проверьте состояние:
 
@@ -77,6 +103,7 @@
 | `python source/main.py --patch-ide` | Применить недостающие части патча |
 | `python source/main.py --restore-ide` | Восстановить оригиналы из резервных копий |
 | `python source/main.py` | Открыть интерактивное меню с прежними режимами патчера |
+| `python source/gui_main.py` | Открыть графическое приложение из исходников |
 
 По умолчанию установка определяется автоматически. Можно явно передать папку IDE
 или путь к её `main.js` после любой из трёх прямых команд:
@@ -186,8 +213,8 @@ git pull --ff-only
 
 При установке из ZIP скачайте свежую копию
 [этого репозитория](https://github.com/Tupopika228/AvenCores-open-antigravity-patcher).
-Унаследованная проверка обновлений в интерактивном меню пока обращается к проекту
-AvenCores; для получения изменений этого форка используйте его репозиторий.
+Проверка обновлений в интерактивном меню обращается к релизам этого форка,
+включая предварительные выпуски. Кнопка «Релизы на GitHub» в GUI открывает ту же страницу.
 
 ## Если патч не применяется
 
@@ -220,7 +247,7 @@ AvenCores; для получения изменений этого форка и
 | Встроенное расширение | 1.13.0 |
 | Backend `agy.exe` | 1.5.20 |
 
-Проверены 18 автоматических тестов, синтаксис изменённого JavaScript, запуск
+Проверены 29 автоматических тестов, синтаксис изменённого JavaScript, запуск
 `agy.exe --version`, а также применение, повторное применение и побайтовое
 восстановление копий настоящих файлов. Проверка входа в Google после полного
 патча остаётся отдельным неподтверждённым этапом.
@@ -238,23 +265,24 @@ python -m unittest discover -s tests -v
 
 ## Сборка Windows EXE
 
-Для запуска из исходников достаточно `packaging`. PyInstaller нужен только для сборки:
+Для запуска из исходников достаточно `packaging` и стандартного Tkinter.
+Для сборки EXE и ZIP из корня репозитория:
 
 ```powershell
-cd source
-python -m pip install -r requirements.txt
-python -m PyInstaller --onefile --uac-admin --icon=icon.ico --name="Open_AG_Patcher_Windows" --noupx --clean --version-file=version.txt main.py
+python -m venv .venv
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1
 ```
 
-Результат сборки находится в `source/dist`. Флаг `--uac-admin` означает, что собранный
-EXE запрашивает права администратора при запуске. Эта команда сборки приведена
-по [`source/build.txt`](source/build.txt); сборка EXE не входила в описанные выше проверки.
+Результаты находятся в `dist`: EXE, ZIP и `SHA256SUMS.txt`. Скрипт использует
+закреплённые версии зависимостей из [`source/requirements-build.txt`](source/requirements-build.txt).
+EXE содержит Python и Tcl/Tk, запускается без консольного окна и не требует
+повышенных прав по умолчанию. Исходники консольной версии доступны в `source/main.py`.
 
 ## Авторы и лицензия
 
 - [AvenCores](https://github.com/AvenCores/open-antigravity-patcher) — исходный проект Open AG Patcher.
 - [trustybird](https://github.com/trustybird/AvenCores-open-antigravity-patcher) — репозиторий, от которого создан этот форк.
-- [Tupopika228](https://github.com/Tupopika228) — этот форк и обновление 1.3.9 от 29 ноября 2026.
+- [Tupopika228](https://github.com/Tupopika228) — этот форк, исправления 1.3.9 и графическая версия 1.4.0 от 29 ноября 2026.
 
 В исходной документации также указан
 [eligibility-antigravity-patcher](https://github.com/QNIX-Dev/eligibility-antigravity-patcher)

@@ -637,7 +637,8 @@ def run_cli():
                               vscode_agy_path=vscode_agy_path, show_search_line=searched)
             print()
             if confirmed("Open GitHub repository in browser?"):
-                url = "https://github.com/AvenCores/open-antigravity-unlock"
+                from patcher.constants import GITHUB_REPO
+                url = f"https://github.com/{GITHUB_REPO}"
                 webbrowser.open(url)
                 ok(f"Opening: {color(url, COLOR_CYAN)}")
             else:

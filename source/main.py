@@ -8,6 +8,9 @@ from patcher.ide.commands import run_ide_command
 
 
 if __name__ == "__main__":
+    if "--gui" in sys.argv:
+        from patcher.desktop import main
+        sys.exit(main([arg for arg in sys.argv[1:] if arg != "--gui"]))
     setup_console()
     try:
         direct_result = run_ide_command(sys.argv[1:])
@@ -63,5 +66,6 @@ if __name__ == "__main__":
         sys.exit(1)
     except Exception as e:
         print(f"\n  [!] Unexpected error: {e}")
-        print("  [i] Please report it: https://github.com/AvenCores/open-antigravity-unlock/issues")
+        from patcher.utils.update import ISSUES_URL
+        print(f"  [i] Please report it: {ISSUES_URL}")
         sys.exit(1)

@@ -4,15 +4,13 @@ import urllib.request
 import urllib.error
 import webbrowser
 
-from patcher.constants import VERSION, COLOR_CYAN, COLOR_GREEN, COLOR_YELLOW, COLOR_RED, COLOR_BOLD, COLOR_UNDERLINE
+from patcher.constants import VERSION, GITHUB_REPO, COLOR_CYAN, COLOR_GREEN, COLOR_YELLOW, COLOR_RED, COLOR_BOLD, COLOR_UNDERLINE
 from patcher.utils.console import color, link, info, ok, warn, err, hint, _frame_border, _frame_row
 
 
-GITHUB_REPO = "AvenCores/open-antigravity-patcher"
 RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases"
 ISSUES_URL = f"https://github.com/{GITHUB_REPO}/issues"
-API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-GOIDA_VPN_URL = "https://github.com/AvenCores/goida-vpn-configs"
+API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
 
 LAST_UPDATE_RESULT = None
 
@@ -27,21 +25,13 @@ def set_last_update_result(result):
 
 
 def print_network_error_warning():
-    """Print a noticeable warning and VPN recommendation when check_for_updates fails interactively."""
+    """Показывает ссылку релизов форка при недоступности API."""
     warn("Could not check for updates (network error).")
-    vpn_link = link(GOIDA_VPN_URL, "goida-vpn-configs", COLOR_CYAN, COLOR_UNDERLINE)
-    hint("Recommendation: Turn on VPN to connect to GitHub and check for updates.")
-    hint(f"Free VPN configs: {vpn_link} (auto-updated V2Ray/VLESS/Hysteria configs by AvenCores)")
+    hint(f"Releases: {RELEASES_URL}")
 
 
 def print_network_error_banner():
-    """Print a framed warning banner in the main menu when update check failed due to network error."""
-    vpn_link = link(GOIDA_VPN_URL, "goida-vpn-configs", COLOR_CYAN, COLOR_UNDERLINE)
-    print(f"  {_frame_border('╔', '═', '╗', COLOR_YELLOW)}")
-    print(f"  {_frame_row(color('WARNING: Update check failed (network error)', COLOR_YELLOW, COLOR_BOLD), accent=COLOR_YELLOW)}")
-    print(f"  {_frame_row(color('Turn on VPN to check for updates on GitHub', COLOR_CYAN, COLOR_BOLD), accent=COLOR_YELLOW)}")
-    print(f"  {_frame_row(color(f'Free VPN configs: {vpn_link}', COLOR_CYAN), accent=COLOR_YELLOW)}")
-    print(f"  {_frame_border('╚', '═', '╝', COLOR_YELLOW)}")
+    print_network_error_warning()
     print()
 
 
@@ -81,9 +71,15 @@ def _fetch_latest_release(timeout=5):
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-            tag = data.get("tag_name", "")
-            html_url = data.get("html_url", "")
-            return tag, html_url
+            releases = data if isinstance(data, list) else [data]
+            releases = [r for r in releases if not r.get("draft") and _parse_version(r.get("tag_name", ""))]
+            if not releases:
+                return VERSION, RELEASES_URL
+            latest = max(releases, key=lambda r: _parse_version(r["tag_name"]))
+            url = latest.get("html_url", "")
+            if not url.startswith(RELEASES_URL + "/"):
+                return None, None
+            return latest["tag_name"], url
     except Exception:
         return None, None
 
