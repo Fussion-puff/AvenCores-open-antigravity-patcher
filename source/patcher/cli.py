@@ -231,8 +231,13 @@ def print_target_info(main_js_path, manager_path="", agy_path="", vscode_path=""
                 content = f.read()
             _kv("Status:", "found", COLOR_GREEN)
             patched = is_already_patched(content)
+            from patcher.ide.backend import bundle_status
+            bundled = bundle_status(main_js_path)
+            patched = patched and all(state == "patched" for state in bundled.values())
             _kv("Patch:", "already patched" if patched else "not patched",
                 COLOR_YELLOW if patched else COLOR_GREEN)
+            for component, state in bundled.items():
+                _kv(component + ":", state, COLOR_GREEN if state == "patched" else COLOR_YELLOW)
         except Exception:
             _kv("Status:", "unreadable", COLOR_RED)
             _kv("Patch:", "unreadable", COLOR_RED)
@@ -529,7 +534,7 @@ def run_cli():
 
     while True:
         print_menu_section("PATCH")
-        print_menu_row("1", "Antigravity IDE patch", "bypass region lock (isGoogleInternal)", COLOR_GREEN)
+        print_menu_row("1", "Antigravity IDE patch", "patch IDE auth + bundled agy backend", COLOR_GREEN)
         print_menu_row("2", "Antigravity 2.0 patch", "patch language_server binary", COLOR_GREEN)
         print_menu_row("3", "Antigravity CLI (agy) patch", "unlock agy tool", COLOR_GREEN)
         print_menu_row("4", "Antigravity VS Code Patch", "patch google.google-antigravity extension.js + agy binary", COLOR_GREEN)

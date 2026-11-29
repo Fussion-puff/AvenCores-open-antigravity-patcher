@@ -246,6 +246,18 @@ def get_ag_version(main_js_path):
     """Читает версию Antigravity IDE из реестра Windows, Info.plist на macOS или package.json на Linux.
     Возвращает (version_str, is_pkg_mgr).
     """
+    # Версия именно выбранной установки, включая portable. package.json содержит
+    # версию основы VS Code (1.107.0), а product.json.ideVersion — Antigravity.
+    parent = os.path.dirname(os.path.abspath(main_js_path))
+    for directory in (parent, os.path.dirname(parent)):
+        try:
+            with open(os.path.join(directory, "product.json"), encoding="utf-8") as f:
+                ver = json.load(f).get("ideVersion", "").strip()
+            if ver:
+                return ver, True
+        except (OSError, ValueError, AttributeError):
+            pass
+
     # macOS: читаем версию из Info.plist
     if sys.platform == "darwin":
         # Ищем .app-бандл, поднимаясь от main.js

@@ -18,6 +18,7 @@ from patcher.utils.console import (
 )
 from patcher.utils.update import handle_patch_failure
 from patcher.utils.admin import terminate_processes
+from patcher.utils.atomic import atomic_write_text
 from patcher.utils.file import (
     file_hash,
     file_size,
@@ -86,6 +87,30 @@ def is_already_patched(content):
     return IDE_DONE in content and not IDE_RE.search(content)
 
 
+def _make_backup(path, content):
+    """Сохраняет оригинал текущей версии, оставляя старые бэкапы после обновления."""
+    backup = path + ".bak"
+    if IDE_DONE in content:
+        # Частично пропатченный файл также не является исходной версией.
+        if not os.path.isfile(backup):
+            raise ValueError("Partially patched file has no original backup. Reinstall the IDE first.")
+        return
+    if os.path.exists(backup):
+        if file_hash(path) == file_hash(backup):
+            return
+        archive = backup + "." + time.strftime("%Y%m%d-%H%M%S")
+        candidate = archive
+        counter = 1
+        while os.path.exists(candidate):
+            candidate = f"{archive}.{counter}"
+            counter += 1
+        shutil.copy2(backup, candidate)
+        hint(f"Previous backup kept: {os.path.basename(candidate)}")
+    shutil.copy2(path, backup)
+    fix_posix_permissions(backup)
+    ok(f"Backup: {os.path.basename(backup)} ({format_bytes(file_size(backup))})")
+
+
 def warn_about_unsafe_backup(main_js_path, installed_version_str=None, current_content=None):
     backup_path = main_js_path + ".bak"
     if not os.path.exists(backup_path):
@@ -122,11 +147,14 @@ def warn_about_unsafe_backup(main_js_path, installed_version_str=None, current_c
     return True, True
 
 
-def do_patch(main_js_path, show_search_line=False):
+def do_patch(main_js_path, show_search_line=False, interactive=True):
     from patcher.cli import confirmed
-    from patcher.utils.captcha import confirm_with_captcha
+    from patcher.ide.backend import patch_bundle
 
     if not main_js_path or not os.path.isfile(main_js_path):
+        if not interactive:
+            err("Antigravity IDE main.js not found.")
+            return False
         from patcher.cli import offer_download_and_block
         offer_download_and_block("Antigravity IDE")
         return
@@ -138,20 +166,20 @@ def do_patch(main_js_path, show_search_line=False):
         err(f"Unsupported version: {ver_str}")
         err(f"Minimum required: {MIN_AG_VERSION}")
         hint("Please update Antigravity IDE and try again.")
-        if not confirmed("Proceed anyway?"):
-            return
+        if not interactive or not confirmed("Proceed anyway?"):
+            return False
     elif ver_status == VersionStatus.NOT_FOUND:
-        warn("Could not detect Antigravity IDE version (registry key not found).")
-        if not confirmed("Proceed without version check?"):
-            return
+        warn("Could not detect Antigravity IDE version.")
+        if not interactive or not confirmed("Proceed without version check?"):
+            return False
     elif ver_status == VersionStatus.PARSE_ERROR:
         warn(f"Could not parse version string: {ver_str}")
-        if not confirmed("Proceed anyway?"):
-            return
+        if not interactive or not confirmed("Proceed anyway?"):
+            return False
     # VersionStatus.OK — продолжаем без вопросов
 
     try:
-        with open(main_js_path, "r", encoding="utf-8") as f:
+        with open(main_js_path, "r", encoding="utf-8", newline="") as f:
             content = f.read()
     except Exception as e:
         err(f"Read error: {e}")
@@ -160,14 +188,20 @@ def do_patch(main_js_path, show_search_line=False):
     current_is_patched = is_already_patched(content)
 
     if current_is_patched:
-        hint("File appears already patched.")
-        if not confirm_with_captcha("Apply main.js patches anyway?"):
-            return
+        ok("IDE auth file already patched — checking bundled backend.")
+        return patch_bundle(main_js_path)
+
+    new_content, results = apply_patches(content, ag_version=parsed_version)
+    if not any(r.get("Applied") for r in results):
+        err("No patches applied: auth pattern not found. This IDE build is unsupported.")
+        if interactive:
+            handle_patch_failure()
+        return False
 
     # --- БЭКАП ---
     backup_path = main_js_path + ".bak"
 
-    if not os.path.exists(backup_path) and not current_is_patched:
+    if not current_is_patched:
         info("Creating backup...")
         if sys.platform == "darwin":
             app_path = find_app_bundle(main_js_path)
@@ -175,10 +209,7 @@ def do_patch(main_js_path, show_search_line=False):
                 remove_macos_immutable_flags(app_path)
                 remove_macos_quarantine(app_path)
         try:
-            shutil.copy2(main_js_path, backup_path)
-            fix_posix_permissions(backup_path)
-            ok(f"Backup: {os.path.basename(backup_path)} "
-               f"({format_bytes(file_size(backup_path))})")
+            _make_backup(main_js_path, content)
         except PermissionError as e:
             if sys.platform == "darwin":
                 warn(f"Permission denied, retrying after removing flags...")
@@ -187,10 +218,7 @@ def do_patch(main_js_path, show_search_line=False):
                     remove_macos_immutable_flags(app_path)
                     remove_macos_quarantine(app_path)
                 try:
-                    shutil.copy2(main_js_path, backup_path)
-                    fix_posix_permissions(backup_path)
-                    ok(f"Backup: {os.path.basename(backup_path)} "
-                       f"({format_bytes(file_size(backup_path))})")
+                    _make_backup(main_js_path, content)
                 except Exception as e2:
                     err(f"Backup error: {e2}")
                     return
@@ -210,8 +238,6 @@ def do_patch(main_js_path, show_search_line=False):
     info("Applying patches...")
     print()
 
-    new_content, results = apply_patches(content, ag_version=parsed_version)
-
     applied = 0
     for r in results:
         if r.get("Applied"):
@@ -221,7 +247,7 @@ def do_patch(main_js_path, show_search_line=False):
 
     if new_content == content and current_is_patched:
         ok("File is already patched — no changes needed.")
-        return
+        return patch_bundle(main_js_path)
 
     if applied == 0:
         err("No patches applied.")
@@ -231,8 +257,7 @@ def do_patch(main_js_path, show_search_line=False):
     write_success = False
     for attempt in range(2):
         try:
-            with open(main_js_path, "w", encoding="utf-8") as f:
-                f.write(new_content)
+            atomic_write_text(main_js_path, new_content)
             fix_posix_permissions(main_js_path)
             write_success = True
             break
@@ -247,21 +272,24 @@ def do_patch(main_js_path, show_search_line=False):
                     time.sleep(0.5)
                     continue
                 warn(f"Permission denied (file locked): {e}")
-                if confirmed("Would you like to automatically close running Antigravity processes and retry?"):
+                if interactive and confirmed("Would you like to automatically close running Antigravity processes and retry?"):
                     terminate_processes(["Antigravity", "Antigravity IDE", "antigravity", "antigravity-ide"])
                     time.sleep(1.5)
                     continue
             err(f"Write error (Permission denied): {e}")
-            handle_patch_failure()
-            return
+            if interactive:
+                handle_patch_failure()
+            return False
         except Exception as e:
             err(f"Write error: {e}")
-            handle_patch_failure()
-            return
+            if interactive:
+                handle_patch_failure()
+            return False
 
     if not write_success:
-        handle_patch_failure()
-        return
+        if interactive:
+            handle_patch_failure()
+        return False
 
     # Очистка кэша скомпилированных JS файлов VS Code (CachedData / Code Cache)
     info("Clearing IDE compile caches...")
@@ -289,14 +317,16 @@ def do_patch(main_js_path, show_search_line=False):
     panel_rows.append(("Done", time.strftime('%H:%M:%S')))
     print_panel("PATCH COMPLETE", panel_rows)
     hint("Restart Antigravity IDE and sign in.")
+    return patch_bundle(main_js_path)
 
 
-def do_restore(main_js_path, show_search_line=False):
+def do_restore(main_js_path, show_search_line=False, interactive=True):
     from patcher.cli import confirmed
+    from patcher.ide.backend import restore_bundle
 
     current_content = None
     try:
-        with open(main_js_path, "r", encoding="utf-8") as f:
+        with open(main_js_path, "r", encoding="utf-8", newline="") as f:
             current_content = f.read()
     except Exception:
         pass
@@ -313,7 +343,7 @@ def do_restore(main_js_path, show_search_line=False):
         err(f"Backup file not found: {backup_path}")
         return
     try:
-        with open(backup_path, "r", encoding="utf-8") as f:
+        with open(backup_path, "r", encoding="utf-8", newline="") as f:
             data = f.read()
     except Exception as e:
         err(f"Could not read backup: {e}")
@@ -322,33 +352,35 @@ def do_restore(main_js_path, show_search_line=False):
     backup_size = file_size(backup_path)
     if backup_size <= 2048:
         err("Backup looks too small — may be corrupted!")
-        if not confirmed("Restore anyway?"):
+        if not interactive or not confirmed("Restore anyway?"):
             hint("Restore cancelled.")
             return
 
     if is_already_patched(data):
         warn("Backup itself appears to be patched!")
-        if not confirmed("Restore this patched backup?"):
+        if not interactive or not confirmed("Restore this patched backup?"):
             hint("Restore cancelled.")
             return
 
     restore_question = "Restore this backup anyway?" if backup_has_warnings else "Restore backup?"
-    if not confirmed(restore_question):
+    if not interactive:
+        patched_backup, _ = apply_patches(data)
+        if backup_has_warnings or current_content not in (data, patched_backup):
+            err("Backup does not match the current IDE file. Automatic restore cancelled.")
+            return False
+    elif not confirmed(restore_question):
         hint("Restore cancelled.")
         return
 
     hash_before = file_hash(main_js_path)
 
-    tmp_path = main_js_path + ".tmp"
     try:
         if sys.platform == "darwin":
             app_path = find_app_bundle(main_js_path)
             if app_path:
                 remove_macos_immutable_flags(app_path)
                 remove_macos_quarantine(app_path)
-        with open(tmp_path, "w", encoding="utf-8") as f:
-            f.write(data)
-        os.replace(tmp_path, main_js_path)
+        atomic_write_text(main_js_path, data)
         fix_posix_permissions(main_js_path)
     except Exception as e:
         if sys.platform == "darwin":
@@ -358,27 +390,14 @@ def do_restore(main_js_path, show_search_line=False):
                 remove_macos_immutable_flags(app_path)
                 remove_macos_quarantine(app_path)
             try:
-                if not os.path.exists(tmp_path):
-                     with open(tmp_path, "w", encoding="utf-8") as f:
-                         f.write(data)
-                os.replace(tmp_path, main_js_path)
+                atomic_write_text(main_js_path, data)
                 fix_posix_permissions(main_js_path)
             except Exception as e2:
                 err(f"Restore error: {e2}")
-                if os.path.exists(tmp_path):
-                    try:
-                        os.remove(tmp_path)
-                    except Exception:
-                        pass
-                return
+                return False
         else:
             err(f"Restore error: {e}")
-            if os.path.exists(tmp_path):
-                try:
-                    os.remove(tmp_path)
-                except Exception:
-                    pass
-            return
+            return False
 
     hash_after = file_hash(main_js_path)
     resign_macos_bundle(main_js_path)
@@ -389,3 +408,4 @@ def do_restore(main_js_path, show_search_line=False):
         panel_rows.append(("After", f"{hash_after[:8]}...{hash_after[56:]}"))
     panel_rows.append(("Done", time.strftime('%H:%M:%S')))
     print_panel("RESTORE COMPLETE", panel_rows)
+    return restore_bundle(main_js_path)

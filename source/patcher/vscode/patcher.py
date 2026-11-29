@@ -61,16 +61,36 @@ PART2_RE = re.compile(
 PART2_DONE_RE = re.compile(r"const\s+isChannelChanged\s*=\s*false\s*;")
 PART2_REPLACEMENT = "const isChannelChanged = false;"
 
+# 1.12/1.13: минифицированный загрузчик запускает и фоновое обновление.
+# Возврат до проверки sidecar/manifest сохраняет изменённый бинарь в обоих путях.
+MODERN_MARKER = "/* Open AG Patcher: keep patched backend */"
+MODERN_TARGET_RE = re.compile(
+    r"let\s+(?P<target>[A-Za-z_$][\w$]*)="
+    r"(?P<override>[A-Za-z_$][\w$]*)!=null\?(?P=override):"
+    r"[A-Za-z_$][\w$]*\(\),[A-Za-z_$][\w$]*="
+    r"\(0,[A-Za-z_$][\w$]*\.dirname\)\((?P=target)\);"
+)
+
 
 def is_already_patched(content):
     """True, если обе части патча уже применены к extension.js."""
-    return (PART1_INJECT in content) and ("const isChannelChanged = false;" in content)
+    return MODERN_MARKER in content or ((PART1_INJECT in content) and ("const isChannelChanged = false;" in content))
 
 
 def _apply_part1(content):
     """Возвращает (новый_контент, статус). Статус: 'applied'|'already'|'not-found'."""
-    if PART1_INJECT in content:
+    if MODERN_MARKER in content or PART1_INJECT in content:
         return content, "already"
+    modern = list(MODERN_TARGET_RE.finditer(content))
+    if len(modern) == 1 and "targetPathOverride:" in content and "[INSTALL] Initializing update check." in content:
+        match = modern[0]
+        target = match.group("target")
+        guard = (
+            MODERN_MARKER
+            + f'if(require("fs").existsSync({target})&&'
+            + f'require("fs").existsSync({target}+".agybak"))return {target};'
+        )
+        return content[:match.end()] + guard + content[match.end():], "applied"
     m = PART1_ANCHOR_RE.search(content)
     if m:
         insert_at = m.end(1)
@@ -87,6 +107,9 @@ def _apply_part1(content):
 
 def _apply_part2(content):
     """Возвращает (новый_контент, статус)."""
+    if MODERN_MARKER in content:
+        # Современный guard обходит весь загрузчик, включая смену канала.
+        return content, "already"
     if PART2_DONE_RE.search(content):
         # Уже пропатчено; но если рядом остался оригинальный вариант — это другой
         # экземпляр, обрабатываем его ниже.

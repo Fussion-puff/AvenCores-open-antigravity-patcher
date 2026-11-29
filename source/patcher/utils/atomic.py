@@ -1,6 +1,37 @@
 import os
 import stat
 import tempfile
+import shutil
+
+
+def atomic_write_text(path, content):
+    """Записывает UTF-8 без преобразования переводов строк и обрезания оригинала."""
+    atomic_replace(path, content.encode("utf-8"))
+
+
+def atomic_replace(path, data):
+    """Атомарная замена байтов на Windows и POSIX."""
+    path = os.path.abspath(path)
+    if os.path.islink(path) or not os.path.isfile(path):
+        raise ValueError("Target must be a regular file, not a symlink")
+    if os.name != "nt":
+        atomic_replace_posix(path, data)
+        return
+
+    fd, temporary = tempfile.mkstemp(
+        prefix=f".{os.path.basename(path)}.", suffix=".tmp",
+        dir=os.path.dirname(path),
+    )
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        shutil.copymode(path, temporary)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
 
 
 def fsync_dir(dirpath):
