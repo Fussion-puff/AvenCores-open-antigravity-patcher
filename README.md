@@ -4,9 +4,10 @@
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.4.01-green)](source/patcher/constants.py)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-0078D6?logo=windows&logoColor=white)](https://github.com/Tupopika228/AvenCores-open-antigravity-patcher/releases/tag/v1.4.0)
+[![Linux x64](https://img.shields.io/badge/Linux-x64-FCC624?logo=linux&logoColor=black)](https://github.com/Tupopika228/AvenCores-open-antigravity-patcher/releases/tag/v1.4.01)
 
-Графический патчер Antigravity IDE для **Windows x64** с исправлениями локальных
-проверок основного приложения и встроенного агента `agy`.
+Патчер Antigravity: графическое приложение для **IDE на Windows x64** и консольный
+пакет для **CLI 1.5.21 на Linux x64 (glibc)**.
 Форк поддерживает [Tupopika228](https://github.com/Tupopika228).
 Основа — [репозиторий trustybird](https://github.com/trustybird/AvenCores-open-antigravity-patcher)
 и исходный проект [AvenCores](https://github.com/AvenCores/open-antigravity-patcher).
@@ -18,9 +19,12 @@
 
 Версия **1.4.01** добавляет локальный гейт для CLI **1.5.21 на Linux x64**:
 обход экрана `Eligibility check failed` через `AuthStatus.EligibilityError`.
-Изменение проверено только на Linux x64 (glibc); Windows, macOS и musl не проверялись.
+Linux-изменение подготовил [Fussion-puff](https://github.com/Fussion-puff) в
+[PR #1](https://github.com/Tupopika228/AvenCores-open-antigravity-patcher/pull/1).
+В релизе есть архив исходников со скриптом запуска `patch-cli.sh`.
 
-[Скачать и запустить](#запуск-в-пару-кликов--windows-exe)
+[Windows EXE](#запуск-в-пару-кликов--windows-exe)
+· [Linux CLI](#linux)
 · [Скриншоты](#скриншоты-программы)
 · [Откат](#резервные-копии-и-откат)
 · [Решение проблем](#если-патч-не-применяется)
@@ -51,6 +55,34 @@ Python устанавливать не нужно. Установка IDE опр
 Если backend ещё не скачан, запустите IDE один раз, закройте её и повторите патч.
 В релизе приложен `SHA256SUMS.txt` для проверки загруженных файлов.
 Проверенная конфигурация и границы проверки приведены ниже.
+
+## Linux
+
+**[Скачать Linux-пакет 1.4.01](https://github.com/Tupopika228/AvenCores-open-antigravity-patcher/releases/download/v1.4.01/Open_AG_Patcher_Linux-1.4.01-x64-source.tar.gz)**
+· [Страница релиза](https://github.com/Tupopika228/AvenCores-open-antigravity-patcher/releases/tag/v1.4.01)
+· [Инструкция](docs/LINUX-START.txt)
+
+Это архив исходников со скриптом запуска для **Antigravity CLI 1.5.21, Linux x64
+(glibc)**. Нужен **Python 3.10+ с модулем venv**. На Ubuntu/Debian они устанавливаются
+командой `sudo apt install python3 python3-venv`.
+
+1. Скачайте и распакуйте архив, закройте CLI (`agy`).
+2. Откройте терминал в распакованной папке и выполните `./patch-cli.sh`.
+   Если право запуска не сохранилось, используйте `bash patch-cli.sh`.
+3. В меню выберите **PATCH → 3: Antigravity CLI (agy) patch**. Если бинарник
+   не найден, укажите его путь через меню выбора пути.
+4. Дождитесь **PATCH COMPLETE** и снова запустите CLI.
+
+При первом запуске скрипт создаёт `.venv-linux` внутри распакованной папки и
+устанавливает `packaging` из PyPI; для этого нужен интернет. Для отката снова
+запустите скрипт и выберите **RESTORE → 7: Antigravity CLI**. Оригинал сохраняется
+рядом с выбранным файлом как `<имя>.agybak`. Консольный режим также копирует
+выбранный бинарник в `~/.local/bin/agy` при применении и откате.
+
+Поддержку нового гейта проверил автор PR на Linux x64 (glibc), CLI 1.5.21.
+При подготовке архива сам патч повторно не тестировался. Пакет не заявляет
+проверенную поддержку IDE на Linux, ARM64 или musl. Windows GUI 1.4.0 доступен
+по ссылкам выше и в [своём релизе](https://github.com/Tupopika228/AvenCores-open-antigravity-patcher/releases/tag/v1.4.0).
 
 ## Скриншоты программы
 
@@ -354,11 +386,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1
 EXE содержит Python и Tcl/Tk, запускается без консольного окна и не требует
 повышенных прав по умолчанию. Исходники консольной версии доступны в `source/main.py`.
 
+## Подготовка Linux-пакета
+
+Из корня репозитория выполните `python scripts/build-linux-source.py`.
+В `dist` появятся архив исходников для Linux и `SHA256SUMS-Linux.txt`.
+Архив включает скрипт запуска с правом исполнения, исходники, инструкцию,
+лицензию и идентификатор коммита. Его можно подготовить на Windows или Linux.
+
 ## Авторы и лицензия
 
 - [AvenCores](https://github.com/AvenCores/open-antigravity-patcher) — исходный проект Open AG Patcher.
 - [trustybird](https://github.com/trustybird/AvenCores-open-antigravity-patcher) — репозиторий, от которого создан этот форк.
 - [Tupopika228](https://github.com/Tupopika228) — этот форк, исправления 1.3.9 и графическая версия 1.4.0 от 29 ноября 2026.
+- [Fussion-puff](https://github.com/Fussion-puff) — исправление CLI 1.5.21 для Linux x64 в [PR #1](https://github.com/Tupopika228/AvenCores-open-antigravity-patcher/pull/1).
 
 В исходной документации также указан
 [eligibility-antigravity-patcher](https://github.com/QNIX-Dev/eligibility-antigravity-patcher)

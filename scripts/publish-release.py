@@ -20,6 +20,8 @@ def main():
     parser.add_argument("--notes", required=True, type=Path)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--publish", action="store_true", help="publish after uploading all files")
+    parser.add_argument("--title", help="release title; defaults to the version tag")
+    parser.add_argument("--prerelease", action="store_true", help="publish a prerelease instead of a regular release")
     parser.add_argument("assets", nargs="+", type=Path)
     args = parser.parse_args()
     for path in [args.notes, *args.assets]:
@@ -49,8 +51,8 @@ def main():
         if exc.code != 404:
             raise
         release = api(prefix, {"tag_name": tag, "target_commitish": args.commit,
-            "name": f"{tag} — Windows GUI", "body": args.notes.read_text(encoding="utf-8"),
-            "draft": True, "prerelease": True}, "POST")
+            "name": args.title or tag, "body": args.notes.read_text(encoding="utf-8"),
+            "draft": True, "prerelease": args.prerelease}, "POST")
     if not release["draft"]:
         raise ValueError("Release is already public; refusing to replace published files.")
     upload_url = release["upload_url"].split("{", 1)[0]
@@ -79,8 +81,9 @@ def main():
     if any(uploaded.get(name) != digest for name, digest in expected_hashes.items()):
         raise ValueError("Release assets do not match the local build")
     if args.publish:
-        release = api(prefix + "/" + str(release["id"]), {"draft": False, "prerelease": True,
-            "body": args.notes.read_text(encoding="utf-8"), "make_latest": "false"}, "PATCH")
+        release = api(prefix + "/" + str(release["id"]), {"draft": False, "prerelease": args.prerelease,
+            "name": args.title or tag, "body": args.notes.read_text(encoding="utf-8"),
+            "make_latest": "false" if args.prerelease else "true"}, "PATCH")
     print(json.dumps({"url": release["html_url"], "tag": release["tag_name"], "draft": release["draft"], "prerelease": release["prerelease"], "assets": uploaded}, ensure_ascii=False, indent=2))
 
 
