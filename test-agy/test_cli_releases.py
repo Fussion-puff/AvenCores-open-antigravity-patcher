@@ -218,6 +218,27 @@ class CliReleaseCompatibilityTests(unittest.TestCase):
                     status, "unpatched",
                     "expected fresh 'unpatched' binary in %s, got %r" % (asset, status))
 
+    def test_eligibility_error_gate_1_5_21_linux_x64(self):
+        """1.5.21 Linux x64: the EligibilityError gate matches exactly once."""
+        if self.tag != "1.5.21":
+            self.skipTest("gate signature is specific to 1.5.21")
+        gate = agy.CLI_GATE_ELIG_ERR_X64_1521
+        checked = 0
+        for asset, path in self.cases:
+            if "linux_x64" not in asset or "musl" in asset:
+                continue  # only the glibc x64 build was byte-verified
+            with open(path, "rb") as f:
+                data = f.read()
+            kind, offsets = gate.find(data)
+            with self.subTest(asset=asset):
+                self.assertEqual(kind, "unpatched")
+                self.assertEqual(
+                    len(offsets), 1,
+                    "%s: expected exactly one gate match, got %d"
+                    % (asset, len(offsets)))
+            checked += 1
+        self.assertGreater(checked, 0, "no linux_x64 glibc archive found")
+
     def test_patch_roundtrip_on_copies(self):
         """Patch -> patched -> restore -> unpatched на временных копиях."""
         for asset, path in self.cases:

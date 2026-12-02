@@ -163,11 +163,31 @@ CLI_GATE_ARM64_W2 = Gate(
     desc="eligibility screen off (arm64, w2)",
 )
 
+# linux x64 (CLI 1.5.21): настоящий локальный гейт — AuthStatus.EligibilityError.
+# Старый CLI_GATE_X64 в 1.5.21 попадает в IneligibilityFromResult, но вызывающий
+# handleAuthResult.func1 повторяет ту же проверку byte[rax+8], поэтому экран
+# остаётся. Здесь вход функции заменяется на уже существующий return nil:
+#   xor eax,eax ; xor ebx,ebx ; ret
+# Сигнатура строгая: ровно одно вхождение в linux x64 1.5.21 (проверено
+# побайтовым поиском); на других платформах/версиях просто не совпадает.
+CLI_GATE_ELIG_ERR_X64_1521 = Gate(
+    rb"\x49\x3b\x66\x10\x0f\x86\xf3\x01\x00\x00\x55\x48\x89\xe5\x48\x83\xec\x68"
+    rb"\x48\x85\xc0\x0f\x84\xdc\x01\x00\x00\x48\x8b\x48\x30\x90\x48\x85\xc9"
+    rb"\x0f\x84\xce\x01\x00",
+    rb"\x31\xc0\x31\xdb\xc3\x86\xf3\x01\x00\x00\x55\x48\x89\xe5\x48\x83\xec\x68"
+    rb"\x48\x85\xc0\x0f\x84\xdc\x01\x00\x00\x48\x8b\x48\x30\x90\x48\x85\xc9"
+    rb"\x0f\x84\xce\x01\x00",
+    b"\x31\xc0\x31\xdb\xc3",
+    offset=0,
+    desc="eligibility bypass (linux x64 1.5.21)",
+)
+
 CLI_GATE = MultiGate(
     CLI_GATE_X64,
     CLI_GATE_ARM64,
     CLI_GATE_ARM64_W2,
     CLI_GATE_ARM64_W4,
+    CLI_GATE_ELIG_ERR_X64_1521,
     desc="eligibility screen off",
 )
 

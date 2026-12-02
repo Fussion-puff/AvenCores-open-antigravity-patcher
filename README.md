@@ -2,7 +2,7 @@
 
 [![Python](https://img.shields.io/badge/Python-3-blue?logo=python&logoColor=white)](source/main.py)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.4.0-green)](source/patcher/constants.py)
+[![Version](https://img.shields.io/badge/version-1.4.01-green)](source/patcher/constants.py)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-0078D6?logo=windows&logoColor=white)](https://github.com/Tupopika228/AvenCores-open-antigravity-patcher/releases/tag/v1.4.0)
 
 Графический патчер Antigravity IDE для **Windows x64** с исправлениями локальных
@@ -15,6 +15,10 @@
 «Применить патч». Python и зависимости включены в сборку. Патч IDE обрабатывает
 основной файл приложения, отдельный backend и загрузчик встроенного расширения.
 Также сохранены прежние консольные режимы для Antigravity 2.0, отдельного CLI и VS Code.
+
+Версия **1.4.01** добавляет локальный гейт для CLI **1.5.21 на Linux x64**:
+обход экрана `Eligibility check failed` через `AuthStatus.EligibilityError`.
+Изменение проверено только на Linux x64 (glibc); Windows, macOS и musl не проверялись.
 
 [Скачать и запустить](#запуск-в-пару-кликов--windows-exe)
 · [Скриншоты](#скриншоты-программы)
@@ -76,6 +80,22 @@ Python устанавливать не нужно. Установка IDE опр
 Перед восстановлением IDE и `agy` тоже должны быть закрыты.
 
 ![Open AG Patcher 1.4.0: оригиналы трёх компонентов восстановлены после отката](docs/images/03-restored.png)
+
+## Что нового в 1.4.01
+
+- Новый гейт `CLI_GATE_ELIG_ERR_X64_1521` для CLI 1.5.21 Linux x64 (glibc):
+  вход `AuthStatus.EligibilityError` заменяется на `return nil`, поэтому локальный
+  экран `Eligibility check failed` больше не блокирует запуск.
+- Старый `CLI_GATE_X64` в 1.5.21 попадает в `IneligibilityFromResult`; вызывающий
+  `handleAuthResult.func1` повторяет проверку `byte[rax+8]`, поэтому одного
+  старого гейта недостаточно.
+- В `test-agy/test_cli_releases.py` добавлен тест: новая сигнатура встречается
+  ровно один раз в официальном Linux x64 1.5.21. Полный прогон с
+  `AGY_RELEASE_TAG=1.5.21` проходит (4 теста OK).
+- **Область проверки: только Linux x64 (glibc) 1.5.21.** Windows, macOS и musl
+  для этого изменения не проверялись.
+- Локальный патч не меняет серверную проверку местоположения: при недоступном
+  регионе API по-прежнему возвращает 403/400.
 
 ## Что нового в 1.4.0
 
@@ -315,6 +335,9 @@ python -m unittest discover -s tests -v
 пропускается. Новые исправления не проходили проверку на Linux и macOS.
 В `test-agy` сохранены отдельные тесты сигнатур CLI для официальных релизов;
 их запуск описан в [`test-agy/AGENTS.md`](test-agy/AGENTS.md).
+
+Для версии 1.4.01 новый CLI-гейт проверен только на Linux x64 (glibc) CLI 1.5.21;
+Windows, macOS и musl в эту проверку не входят.
 
 ## Сборка Windows EXE
 
